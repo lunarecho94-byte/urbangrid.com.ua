@@ -2309,3 +2309,7 @@ html body #catalog > .max-w-6xl, html body #delivery > .max-w-6xl { max-width: 8
 }
 html body .st-hero .st-strip, html body #heroStrip { max-width: none !important; width: 100% !important; margin: 0 !important; }
 html body .st-hero .st-hero-txt { max-width: none !important; width: auto !important; left: 0 !important; right: 0 !important; margin: 0 auto !important; align-items: center !important; text-align: center !important; }
+
+/* ===== Товар, якого немає в наявності (22.12.2026) ===== */
+.u-gone{margin:20px 0;padding:18px;border:1px solid #E4E4E7;background:#fff}.u-gone b{font-size:18px}.u-gone p{margin:6px 0 14px;color:#5F5F68}.u-gone .u-btn-main{display:flex;align-items:center;justify-content:center;text-decoration:none}
+#cartDone .rounded-full.text-buy-600{color:#fff!important}

@@ -1,7 +1,6 @@
 /* URBAN — логіка сторінки товару (галерея, замовлення в 1 клік, Нова Пошта, відгуки/запитання, модалки).
    Дані сторінки — window.PRODUCT (вбудовано в HTML сторінки). Розмір — assets/size.js. */
 (function () {
-  const LEADS_URL = 'https://script.google.com/macros/s/AKfycbxV8jAtsjSV5_v5c-Ut88A3b4ymgJSWugq5SjGMv-I1SX_I65oECgysxCKZsab6ERq4/exec';
   const NP_API_KEY = '';
   const CODES = ['050','066','095','099','075','067','068','096','097','098','077','063','073','093','091','092','094'];
   const PRODUCT = window.PRODUCT || {};
@@ -10,41 +9,11 @@
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icons = () => { if (window.lucide) lucide.createIcons(); };
 
-  /* Відправка заявки в той самий сервіс, що й кошик: {text, page, fields}. Відповідь перевіряємо —
-     якщо сервіс не прийняв заявку, покупець бачить помилку, а не фальшиве «Дякуємо». */
-  /* Копія заявки в Telegram власнику: через сервер сайту (/api/tg), ключ бота лише на сервері. Не блокує оформлення. */
-  const toTelegram = (text) => { try { fetch('/api/tg', { method: 'POST', keepalive: true, body: new URLSearchParams({ text: String(text).slice(0, 4000) }) }).catch(() => {}); } catch (e) {} };
-  async function sendLead(text, fields) {
-    toTelegram(text);
-    const r = await fetch(LEADS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ text, page: location.href, fields }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) throw new Error(j.error || 'send');
-  }
-  const kyivTime = () => new Date().toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' });
-
-  /* Текст замовлення для Telegram — у форматі як у VEXARO */
-  const orderText = (o) => {
-    const d = String(o.phone || '').replace(/\D/g, ''); const n = d.startsWith('380') ? d : ('38' + d).replace(/^3838/, '38');
-    const op = ({ '67': 'Київстар', '68': 'Київстар', '96': 'Київстар', '97': 'Київстар', '98': 'Київстар', '77': 'Київстар', '50': 'Vodafone', '66': 'Vodafone', '95': 'Vodafone', '99': 'Vodafone', '75': 'Vodafone', '63': 'lifecell', '73': 'lifecell', '93': 'lifecell' })[n.slice(3, 5)];
-    const shown = n.length === 12 ? `+380 (${n.slice(3, 5)}) ${n.slice(5, 8)}-${n.slice(8, 10)}-${n.slice(10)}` : '+' + n;
-    const money = (v) => Number(v).toLocaleString('uk-UA') + ' ₴';
-    const src = (k) => { try { return k ? atob(k).split('').reverse().join('') : ''; } catch (e) { return ''; } };
-    const items = o.items.map(i => `• ${i.url ? `<a href="${i.url}">${esc(i.name)}</a>` : `<b>${esc(i.name)}</b>`}\n  Розмір: <b>${esc(i.size || '—')}</b> | Арт: <code>${esc(i.art || i.sku)}</code> | К-сть: ${i.qty} шт. | <b>${money(i.price * i.qty)}</b>` +
-      (src(i.k) ? `\n  🏷 Постачальник: <a href="${src(i.k)}">відкрити в MyDrop</a>` : '')).join('\n\n');
-    return `🔥 <b>НОВЕ ЗАМОВЛЕННЯ #${o.id}</b>\n\n` +
-      `👤 <b>Клієнт:</b> ${esc(o.name)}\n` +
-      `📞 <b>Телефон:</b> <a href="tel:+${n}">${shown}</a>${op ? ` (${op})` : ''}\n` +
-      `💬 <b>Швидкий зв'язок:</b> <a href="https://t.me/+${n}">Telegram</a> • <a href="viber://chat?number=%2B${n}">Viber</a>\n` +
-      (o.noCall ? `🔕 <b>Дзвінок:</b> <b>НЕ ТЕЛЕФОНУВАТИ</b> (відправляти без підтвердження)\n` : `🔔 <b>Дзвінок:</b> Потрібен дзвінок для підтвердження\n`) +
-      `📍 <b>Місто:</b> ${esc(o.city)}\n` +
-      `📦 <b>Нова Пошта:</b> ${esc(o.wh)}\n` +
-      (o.comment ? `💬 <b>Коментар:</b> <i>${esc(o.comment)}</i>\n` : '') +
-      `\n🛒 <b>Товари (${o.items.length}):</b>\n${items}\n\n` +
-      `💰 <b>РАЗОМ ДО СПЛАТИ:</b> <b>${money(o.sum)}</b>\n` +
-      window.UrbanPay.tgLine(o.pay, o.sum, o.id) +
-      `🕒 <b>Час:</b> ${new Date().toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' })}`;
+  const sendLead = async (o) => {
+    const r = await fetch('/api/lead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...o, page: location.href }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'send');
   };
-  const orderId = () => 'UG-' + Date.now().toString().slice(-6);
+
 
   /* ---------- Галерея ---------- */
   const track = $('#galleryTrack'), dots = $('#galleryDots');
@@ -146,7 +115,7 @@
   function applyPhoneMask(input) {
     input.addEventListener('input', () => {
       let v = input.value.replace(/\D/g, '');
-      if (v.startsWith('380')) v = v.slice(2); else if (v.startsWith('80')) v = v.slice(1); else if (v.length > 0 && !v.startsWith('0')) v = '0' + v;
+      if (v.startsWith('38')) v = v.slice(2); v = v.replace(/^0+/, '0').replace(/^0?380/, '0'); if (v && v[0] !== '0') v = '0' + v;
       v = v.slice(0, 10);
       let f = '+38 (';
       if (v.length > 0) f += v.slice(0, 3);
@@ -188,11 +157,8 @@
     const contact = type === 'question' ? '+' + phoneClean : (f.contact?.value.trim() || '');
     const city = f.city?.value.trim() || '';
     const rating = type === 'review' ? +f.rating.value : 0;
-    const msg = [type === 'review' ? '⭐ <b>Новий відгук</b>' : '❓ <b>Нове запитання</b>', '', `🛍 ${esc(PRODUCT.name)} (арт. ${esc(PRODUCT.art || PRODUCT.sku)})`,
-      type === 'review' ? `Оцінка: ${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}` : '', `👤 ${esc(name)}${city ? ', ' + esc(city) : ''}`, contact ? `📞 ${esc(contact)}` : '',
-      '', esc(f.text.value.trim()), '', `🕒 ${kyivTime()}`].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n');
     try {
-      await sendLead(msg, { type: type === 'review' ? 'Відгук' : 'Запитання', name, phone: contact, city, message: f.text.value.trim() + (rating ? ` (оцінка ${rating}/5)` : ''), product: `${PRODUCT.name} (арт. ${PRODUCT.art || PRODUCT.sku})`, price: '' });
+      await sendLead({ kind: type, name, phone: contact, city, text: f.text.value.trim(), rating, product: `${PRODUCT.name} (арт. ${PRODUCT.art || PRODUCT.sku})` });
       f.reset(); if (starPicker) $$('.star-btn', starPicker).forEach(b => b.classList.remove('on'));
       $('#feedbackModalText').textContent = type === 'review' ? 'Ваш відгук надіслано. Він зʼявиться на сайті після перевірки.' : 'Запитання отримано! Менеджер звʼяжеться з вами найближчим часом.';
       openModal('#feedbackModal');
@@ -258,13 +224,9 @@
     const btn = $('#submitBtn'); btn.disabled = true; $('.btn-text', btn).classList.add('hidden'); $('.btn-loader', btn).classList.remove('hidden');
     const comment = $('#fComment').value.trim();
     const utm = window.getStoredUTM ? window.getStoredUTM() : '';
-    const line = `• ${PRODUCT.name}, розмір ${size} (арт. ${PRODUCT.art || PRODUCT.sku}) × 1 = ${PRODUCT.price} грн`;
-    const pay = (form.querySelector('input[name=pay1]:checked') || {}).value || 'prepay', oid = orderId();
-    const text = orderText({ id: oid, pay, name, phone: digits, city, wh, comment, noCall: false, sum: PRODUCT.price,
-      items: [{ name: PRODUCT.name, size, sku: PRODUCT.sku, art: PRODUCT.art, k: PRODUCT.k, qty: 1, price: PRODUCT.price, url: location.origin + location.pathname }] });
+    const pay = 'prepay';
     try {
-      await sendLead(text, { type: 'Замовлення (1 клік)', name, phone: '+' + digits, city, warehouse: wh, message: line + '\n' + (pay === 'full' ? 'ТОВАР ОНЛАЙН ' + PRODUCT.price + ' грн, доставка при отриманні' : 'Передоплата за доставку ' + window.UrbanPay.prepay + ' грн, товар ' + PRODUCT.price + ' грн при отриманні') + ' (' + oid + ')' + (comment ? '\nКоментар: ' + comment : ''),
-        product: `${PRODUCT.name} (розмір ${size}) × 1`, price: PRODUCT.price, utm });
+      const res = await window.UrbanOrder({ kind: 'oneclick', name, phone: '+' + digits, city, warehouse: wh, comment, utm, items: [{ slug: PRODUCT.slug, size, qty: 1 }] }), oid = res.id;
       if (typeof fbq === 'function') {
         const eid = 'oneclick_' + Date.now();
         const data = { content_name: PRODUCT.name, content_ids: [PRODUCT.sku], content_type: 'product', value: PRODUCT.price, currency: 'UAH', num_items: 1 };
@@ -273,12 +235,9 @@
         fbq('track', 'Purchase', data, { eventID: 'purchase_' + eid });
       }
       form.reset(); cityRef = ''; npWh.disabled = true; npWh.placeholder = 'Спершу оберіть місто';
-      const sp = $('#successPay'); if (sp) sp.innerHTML = window.UrbanPay.doneHtml(pay, PRODUCT.price, oid);
+      const sp = $('#successPay'); if (sp) sp.innerHTML = window.UrbanPay.doneHtml(pay, res.total, oid);
       openModal('#successModal');
-      if (window.UrbanAI) window.UrbanAI.send({ order_id: oid, name, phone: '+' + digits, city, warehouse: wh, comment, utm, page: location.href,
-        items: [{ slug: PRODUCT.slug, name: PRODUCT.name, article: PRODUCT.art || PRODUCT.sku, size, qty: 1, price: PRODUCT.price }] })
-        .then(res => { const h = window.UrbanAI.html(res); if (h && sp) sp.insertAdjacentHTML('beforeend', h); });
-    } catch (err) { console.error(err); alert('Не вдалося надіслати замовлення. Спробуйте ще раз або зателефонуйте нам: +38 (097) 452-44-35'); }
+    } catch (err) { console.error(err); alert(err.shop ? err.message : 'Не вдалося надіслати замовлення. Спробуйте ще раз або зателефонуйте нам: +38 (097) 452-44-35'); }
     finally { btn.disabled = false; $('.btn-text', btn).classList.remove('hidden'); $('.btn-loader', btn).classList.add('hidden'); }
   });
 

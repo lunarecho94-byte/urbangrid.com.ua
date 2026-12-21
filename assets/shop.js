@@ -39,10 +39,39 @@ try { document.documentElement.classList.remove('dark'); localStorage.setItem('t
   const hay = x => x._hay || (x._hay = ' ' + norm([x.name, x.sku, x.art, x.badge, (window.CATEGORIES || {})[x.cat], x.short, (x.sizes || []).join(' ')].join(' ')) + ' ');
   const sku = x => x._sku || (x._sku = skuKey(x.sku) + ' ' + skuKey(x.art));
   const hasWord = (x, w) => hay(x).includes(w) || (/\d/.test(w) && w.length > 1 && sku(x).includes(skuKey(w)));
+  // ---- виправлення одруківок: відстань між словами (пропуск, зайва, інша чи переставлена літера)
+  const KB = 'qwertyuiop[]asdfghjkl;\'zxcvbnm,.', KU = 'йцукенгшщзхїфівапролджєячсмитьбю';
+  const RU = { 'свитер': 'светр', 'кофты': 'кофт', 'штаны': 'штан', 'шапки': 'шапк', 'мужск': 'чоловіч', 'женск': 'жін', 'зимняя': 'зим', 'зимние': 'зим', 'черн': 'чорн', 'бел': 'біл' };
+  const RU_KEYS = Object.keys(RU);
+  function dist(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return 9;
+    let p2 = [], p1 = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const c = [i]; let lo = i;
+      for (let j = 1; j <= b.length; j++) {
+        c[j] = Math.min(p1[j] + 1, c[j - 1] + 1, p1[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1);
+        lo = Math.min(lo, c[j]);
+      }
+      if (lo > max) return 9;
+      p2 = p1; p1 = c;
+    }
+    return p1[b.length];
+  }
+  let vocab = null; const fixed = {};
+  function fixWord(w, all) {
+    if (w in fixed) return fixed[w];
+    if (!vocab) { const m = {}; all.forEach(x => new Set(norm(x.name + ' ' + ((window.CATEGORIES || {})[x.cat] || '')).split(' ')).forEach(t => { if (t.length >= 4 && !/\d/.test(t)) { const s = stem(t); m[s] = (m[s] || 0) + 1; } })); vocab = Object.entries(m); }
+    const near = q => { const max = q.length >= 7 ? 2 : 1; let best = null, bd = max + .5; for (const [t, n] of vocab) { const d = dist(q, t, max) - Math.min(n, 400) / 1000; if (d < bd) { bd = d; best = t; } } return best; };
+    const kb = /^[a-z\[\];',.]+$/.test(w) ? stem([...w].map(c => KU[KB.indexOf(c)] || c).join('')) : '';
+    return (fixed[w] = (kb && vocab.some(v => v[0].startsWith(kb)) ? kb : '') || near(w));
+  }
   const matchProduct = window.matchProduct = function (p, q) {
     if (matchProduct._q !== q) {
       // Слова, яких немає в жодному товарі (наприклад, колір), не обнуляють пошук — враховуємо решту. Артикули (з цифрами) не відкидаємо.
       const words = norm(q).split(' ').filter(Boolean).map(stem), all = window.PRODUCTS || [];
+      // Одруківки (22.12.2026): слово, якого немає в каталозі, замінюємо найближчим із назв і категорій («куртак» → «куртка», «rehnrf» → «куртка»)
+      words.forEach((w, i) => { const r = RU_KEYS.find(k => w.startsWith(k)); if (r) { words[i] = w = RU[r]; } if (!/\d/.test(w) && w.length >= 4 && !all.some(x => hay(x).includes(w))) { const f = fixWord(w, all); if (f) words[i] = f; } });
       const known = words.filter(w => /\d/.test(w) || all.some(x => hay(x).includes(w)));
       const key = skuKey(q);
       matchProduct._q = q; matchProduct._w = known.length ? known : words; matchProduct._k = /\d/.test(key) && key.length > 1 ? key : '';

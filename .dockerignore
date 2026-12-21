@@ -9,7 +9,8 @@ scratch
 *.pyc
 __pycache__
 .DS_Store
-tools
+tools/*
+!tools/data
 .catalog.lock
 .secrets
 ai-manager

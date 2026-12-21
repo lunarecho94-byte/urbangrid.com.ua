@@ -1,0 +1,94 @@
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT:8080} {
+	root * /srv
+	encode zstd gzip
+
+	# Кеш (19.12.2026, швидкість): скрипти й стилі з версією (?v=hn…) браузер тримає рік — при кожній зміні версія піднімається,
+	# тож нова версія = нова адреса. Без версії — перевіряє щоразу. Фото — день (+тиждень віддає збережене, поки перевіряє нове).
+	@assets_ver {
+		path_regexp ^/assets/.*\.(js|css)$
+		query v=*
+	}
+	@assets_nover {
+		path_regexp ^/assets/.*\.(js|css)$
+		not query v=*
+	}
+	@images path_regexp ^/assets/img/.*\.(webp|png|jpe?g|svg|gif|ico)$
+	@other {
+		not path_regexp ^/assets/.*\.(js|css)$
+		not path_regexp ^/assets/img/
+	}
+	header @assets_ver ?Cache-Control "public, max-age=31536000, immutable"
+	header @assets_nover ?Cache-Control "no-cache"
+	header @images Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
+	header @other ?Cache-Control "public, max-age=0, must-revalidate"
+
+	route {
+		# Сторінки з бази, замовлення й адмінка — застосунок магазину (shop/app/server.py) у цьому ж контейнері
+		@app {
+			path / /products /products/* /brands/* /assets/products.js /sitemap.xml /feed.xml /api/* /admin /admin/ /healthz
+		}
+		handle @app {
+			request_body {
+				max_size 40KB
+			}
+			reverse_proxy 127.0.0.1:9000 {
+				header_up X-Real-IP {http.request.header.X-Real-IP}
+				lb_try_duration 20s
+			}
+		}
+		# Код застосунку й дані назовні не віддаємо
+		@private path /shop /shop/* /tools /tools/* /ai-manager /ai-manager/* *.md *.py *.sqlite3
+		respond @private 404
+
+		# Keep ad/UTM parameters on redirects
+		vars qs ""
+		@has_query expression {query} != ""
+		vars @has_query qs "?{query}"
+
+		# Clean URLs, as on Vercel: /page.html and /dir/index.html -> /page/ and /dir/
+		@index_html path_regexp idx ^(.*/)index\.html$
+		redir @index_html {re.idx.1}{vars.qs} 308
+
+		@plain_html {
+			path_regexp html ^(.+)\.html$
+			not path /404.html
+		}
+		redir @plain_html {re.html.1}/{vars.qs} 308
+
+		# Trailing slash, as on Vercel: /products/x -> /products/x/
+		@dir_no_slash {
+			not path */
+			file {path}/index.html
+		}
+		redir @dir_no_slash {path}/{vars.qs} 308
+
+		@page_no_slash {
+			not path */
+			file {path}.html
+		}
+		redir @page_no_slash {path}/{vars.qs} 308
+
+		@page_with_slash {
+			path_regexp pws ^(.+)/$
+			not file {path}index.html
+			file {re.pws.1}.html
+		}
+		rewrite @page_with_slash {re.pws.1}.html
+
+		file_server
+	}
+
+	handle_errors {
+		@not_found expression {err.status_code} == 404
+		handle @not_found {
+			rewrite * /404.html
+			file_server
+		}
+		respond "{err.status_code} {err.status_text}"
+	}
+}
