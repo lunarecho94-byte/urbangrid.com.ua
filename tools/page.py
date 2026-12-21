@@ -76,7 +76,19 @@ JACKET_SVG = ('<svg class="u-szj-svg" viewBox="0 0 320 300" role="img" aria-labe
   + ''.join(f'<circle cx="{x}" cy="{y}" r="11" fill="#fff" stroke="#121212" stroke-width="1.5"/><text x="{x}" y="{y + 4.5}" fill="#121212">{n}</text>' for n, x, y in [(1, 124, 70), (2, 136, 118), (3, 60, 172), (4, 160, 196)]) +
   '</g></svg>')
 
-def body(p, n_img, img, cats, specs, faq, chart=None):
+OUT_BOX = ('<div class="u-gone"><b>Зараз немає в наявності</b><p>Цю модель розібрали. Подивіться схожі нижче або напишіть нам — підкажемо, коли зʼявиться.</p>'
+           '<a href="https://t.me/+380974524435" target="_blank" rel="noopener" class="u-btn-main">Написати в Telegram</a></div>')
+
+def body(p, *a, **k):
+    s = _body(p, *a, **k)
+    if p.get('hidden'):   # 22.12.2026: немає в наявності — сторінка лишається (реклама, Google), але замовити не можна
+        s = re.sub(r'<p class="u-stock">.*?</p>', '', s, count=1, flags=re.S)
+        s = re.sub(r'<div id="sizes" class="u-sizes.*?(?=<div class="u-ship">)', lambda m: OUT_BOX, s, count=1, flags=re.S)
+        s = re.sub(r'<section id="orderForm".*?</section>', '', s, count=1, flags=re.S)
+        s = re.sub(r'<div id="stickyBar".*?</div>\s*<button.*?</button>\s*</div>', '', s, count=1, flags=re.S)
+    return s
+
+def _body(p, n_img, img, cats, specs, faq, chart=None):
     cat_title = cats[p['cat']][0]
     _FP, _LZ = 'fetchpriority="high"', 'loading="lazy"'
     slides = ''.join(f'<div class="u-g-slide"><img src="{img(p, i)}" alt="{e(p["name"])} — фото {i}" width="1000" height="1000" {_FP if i == 1 else _LZ}></div>' for i in range(1, n_img + 1))

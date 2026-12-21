@@ -17,12 +17,17 @@ ST = os.path.join(ROOT, 'tools', 'data', 'stock.json')
 JUNK = re.compile(r'брак|уцін|нюанс|sempl|семпл', re.I)
 ONE = re.compile(r'^(сірий|червоний|чорний|білий|синій|бежевий|зелений|рожевий)$|standa?rt|one ?size|універсал|универсал|^кепка$|^шапка$', re.I)
 
+# Номери постачальників у кабінеті MyDrop (перевірено 22.12.2026) — для товарів, яких немає в mydrop_db.json
+VID = {'OWN': 1757, 'R.A drop': 2473, 'AdsDrop': 12019, 'She_dropShop': 13129, 'Friday drop': 18861, 'Ro&Go': 26510,
+       'Новорічні светри/PAVLENKO_DROP': 32172, 'Саша Сегеда': 37842, 'Brand4Men': 38512, 'Mirage': 38908, 'General Clothes': 40070,
+       'ONE VL': 40600, 'MAFIA DROP': 40873}
+
 def pairs():
     from catalog import P
     db = json.load(open(os.path.join(ROOT, 'tools', 'data', 'mydrop_db.json'), encoding='utf-8'))['items']
     # 22.12.2026: товар із невідомим номером постачальника НЕ запитуємо. Раніше підставлявся номер R.A drop (2473),
     # MyDrop відповідав «не знайдено», і 20.12 так помилково сховало 267 товарів OWN, PAVLENKO, ONE VL, Mirage та ін.
-    known = [[p['id'], db[str(p['id'])]['vid']] for p in P if db.get(str(p['id']), {}).get('vid')]
+    known = [[p['id'], v] for p in P for v in [db.get(str(p['id']), {}).get('vid') or VID.get(p.get('supplier'))] if v]
     print(f'Пропущено (невідомий постачальник): {len(P) - len(known)}', file=sys.stderr)
     print(json.dumps(known, separators=(',', ':')))
 

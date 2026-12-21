@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22 00:00",
+ "updated": "2026-12-22 00:24",
  "items": {
   "66181": {
    "in_stock": true,
@@ -18586,14 +18586,27 @@
    "drop": 1750.0
   },
   "5628318": {
-   "in_stock": false,
-   "sizes": [],
-   "drop": null
+   "in_stock": true,
+   "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL",
+    "3XL"
+   ],
+   "drop": 1899.0
   },
   "5628328": {
-   "in_stock": false,
-   "sizes": [],
-   "drop": null
+   "in_stock": true,
+   "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL",
+    "2XL",
+    "3XL"
+   ],
+   "drop": 1799.0
   },
   "5628350": {
    "in_stock": true,
@@ -18844,9 +18857,15 @@
    "drop": 3400.0
   },
   "5636751": {
-   "in_stock": false,
-   "sizes": [],
-   "drop": null
+   "in_stock": true,
+   "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL",
+    "2XL"
+   ],
+   "drop": 1299.0
   },
   "5637435": {
    "in_stock": true,
