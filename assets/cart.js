@@ -257,8 +257,8 @@
   ph.addEventListener('blur', () => { if (digits(ph.value).length <= 1) ph.value = ''; });
 
   /* ---------- Нова Пошта ---------- */
-  let cityRef = '', whPicked = false, npOk = !!NP_API_KEY;
-  if (!npOk && form && form.warehouse) { form.warehouse.disabled = false; form.warehouse.placeholder = 'Номер відділення або адреса'; }
+  let cityRef = '', whPicked = false, npOk = true;  // довідник НП відповідає й без ключа; якщо недоступний — поля заповнюються вручну
+  form.warehouse.disabled = false; form.warehouse.placeholder = 'Номер відділення або адреса';
   async function np(modelName, calledMethod, methodProperties) {
     const r = await fetch('https://api.novaposhta.ua/v2.0/json/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: NP_API_KEY, modelName, calledMethod, methodProperties }) });
     const j = await r.json(); if (!j.success) throw new Error('NP'); return j.data;
@@ -276,8 +276,8 @@
     }
     input.addEventListener('input', () => {
       if (!npOk) return; clearTimeout(t);
-      if (input === form.city) { cityRef = ''; whPicked = false; form.warehouse.value = ''; form.warehouse.disabled = true; form.warehouse.placeholder = 'Спершу оберіть місто'; if (input.value.trim().length < 2) return hide(); }
-      else whPicked = false;
+      if (input === form.city) { cityRef = ''; whPicked = false; form.warehouse.value = ''; if (input.value.trim().length < 2) return hide(); }
+      else { whPicked = false; if (!cityRef) return hide(); }
       t = setTimeout(run, 300);
     });
     input.addEventListener('focus', () => { if (npOk && input === form.warehouse && cityRef) run(); });
@@ -301,7 +301,7 @@
   form.addEventListener('submit', async e => {
     e.preventDefault(); if (busy || form.website.value) return;
     const firstName = form.firstName.value.trim(), lastName = form.lastName.value.trim(), name = `${firstName} ${lastName}`, phone = form.phone.value.trim(), city = form.city.value.trim(), wh = form.warehouse.value.trim(), noCall = form.noCall.checked, pay = (form.querySelector('input[name=pay]:checked') || {}).value || 'prepay';
-    const ok = { firstName: firstName.length >= 2, lastName: lastName.length >= 2, phone: phoneOk(phone), np: city.length >= 2 && wh.length >= 1 && (!npOk || (cityRef && whPicked)) };
+    const ok = { firstName: firstName.length >= 2, lastName: lastName.length >= 2, phone: phoneOk(phone), np: city.length >= 2 && wh.length >= 1 && true };
     Object.entries(ok).forEach(([k, v]) => err(k, !v));
     if (ok.np && /поштомат|почтомат/i.test(wh)) { ok.np = false; err('np', true); }
     const prepayOk = window.UrbanPay.agreed(form);
@@ -321,7 +321,7 @@
         fbq('track', 'Lead', data, { eventID: 'lead_' + eid });
         fbq('track', 'Purchase', data, { eventID: 'purchase_' + eid });
       }
-      items = []; save(); form.reset(); cityRef = ''; whPicked = false; form.warehouse.disabled = npOk;
+      items = []; save(); form.reset(); cityRef = ''; whPicked = false; form.warehouse.disabled = false;
       $('#cartDoneText').innerHTML = 'Замовлення прийнято' + (noCall ? ', номер ТТН надійде в SMS від Нової Пошти.' : '. Менеджер звʼяжеться з вами найближчим часом.') + window.UrbanPay.doneHtml(pay, sum, oid);
       render(); show('done');
     } catch (e2) {
